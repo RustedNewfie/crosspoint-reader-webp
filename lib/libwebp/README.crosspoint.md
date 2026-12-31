@@ -32,5 +32,19 @@ Build notes:
   references them and the linker drops them: zero flash/RAM cost there,
   at the price of compile time (same trade-off as FreeInkFont/FreeType).
 
-No upstream source file was modified. To update, re-copy the same file set
-from the new release tarball and bump `version` in `library.json`.
+Local patches to upstream sources (re-apply on update; each is marked
+"CrossPoint patch" in the source):
+
+- `src/dec/frame_dec.c`: do not reserve an alpha plane in the frame memory
+  block. `AllocateAlphaPlane` allocates its own plane and replaces
+  `dec->alpha_plane` before decoding, so the reservation (width x height
+  bytes) stayed live but unused.
+- `src/dsp/rescaler.c`: `fy_scale == 0` in the vertical-expansion export
+  means unity scale. `WEBP_RESCALER_FRAC(1, x_add)` truncates 2^32 to 0
+  when `x_add == 1` (one-pixel-wide source enlarged vertically), which
+  exported every channel, alpha included, as 0.
+- `src/utils/huffman_utils.c`: exact-fit Huffman tables reuse the current
+  segment (`>` instead of `>=` in the capacity check).
+
+To update, re-copy the same file set from the new release tarball, re-apply
+the patches above, and bump `version` in `library.json`.

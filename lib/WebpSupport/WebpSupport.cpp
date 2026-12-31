@@ -53,11 +53,16 @@ struct Rect {
 };
 
 Rect intersectRect(const Rect& a, const Rect& b) {
-  const int left = std::max(a.left, b.left);
-  const int top = std::max(a.top, b.top);
-  const int right = std::min(a.left + a.width, b.left + b.width);
-  const int bottom = std::min(a.top + a.height, b.top + b.height);
-  return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
+  // int64 edges: crafted animation frame offsets/sizes can approach INT_MAX,
+  // so left + width must not be computed in 32-bit.
+  const int64_t left = std::max<int64_t>(a.left, b.left);
+  const int64_t top = std::max<int64_t>(a.top, b.top);
+  const int64_t right =
+      std::min<int64_t>(static_cast<int64_t>(a.left) + a.width, static_cast<int64_t>(b.left) + b.width);
+  const int64_t bottom =
+      std::min<int64_t>(static_cast<int64_t>(a.top) + a.height, static_cast<int64_t>(b.top) + b.height);
+  return {static_cast<int>(left), static_cast<int>(top), static_cast<int>(std::max<int64_t>(0, right - left)),
+          static_cast<int>(std::max<int64_t>(0, bottom - top))};
 }
 
 // Decode one still bitstream (or animation frame fragment) into the RGBA
@@ -155,27 +160,36 @@ Status decodeToGrayRows(const uint8_t* data, size_t size, const Crop& crop, int 
     const Rect frame{iter.x_offset, iter.y_offset, iter.width, iter.height};
     const Rect overlap = intersectRect(frame, visible);
     if (overlap.width <= 0 || overlap.height <= 0) {
-      WebPDemuxReleaseIterator(&iter);
-      WebPDemuxDelete(demux);
-      return Status::Unsupported;  // first frame outside the visible region
+      // First frame outside the visible region: emit only the canvas
+      // background (white, or transparent when wantAlpha) via the row loop.
+      placement = {0, 0, 0, 0};
+    } else {
+      fragment = iter.fragment.bytes;
+      fragmentSize = iter.fragment.size;
+      fragmentCrop = {overlap.left - frame.left, overlap.top - frame.top, overlap.width, overlap.height};
+      // Map the overlap from canvas coordinates into output coordinates.
+      // int64 products: a very wide/short canvas (e.g. 8,000,000x1, within
+      // the pixel cap) overflows 32-bit here and could place the frame at a
+      // negative output offset, writing before the row buffer.
+      const int outLeft =
+          static_cast<int>(static_cast<int64_t>(overlap.left - visible.left) * dstWidth / visible.width);
+      const int outTop = static_cast<int>(static_cast<int64_t>(overlap.top - visible.top) * dstHeight / visible.height);
+      const int outRight = static_cast<int>(static_cast<int64_t>(overlap.left - visible.left + overlap.width) *
+                                            dstWidth / visible.width);
+      const int outBottom = static_cast<int>(static_cast<int64_t>(overlap.top - visible.top + overlap.height) *
+                                             dstHeight / visible.height);
+      placement = {outLeft, outTop, std::max(1, outRight - outLeft), std::max(1, outBottom - outTop)};
+      if (placement.left + placement.width > dstWidth) placement.width = dstWidth - placement.left;
+      if (placement.top + placement.height > dstHeight) placement.height = dstHeight - placement.top;
     }
-    fragment = iter.fragment.bytes;
-    fragmentSize = iter.fragment.size;
-    fragmentCrop = {overlap.left - frame.left, overlap.top - frame.top, overlap.width, overlap.height};
-    // Map the overlap from canvas coordinates into output coordinates.
-    const int outLeft = (overlap.left - visible.left) * dstWidth / visible.width;
-    const int outTop = (overlap.top - visible.top) * dstHeight / visible.height;
-    const int outRight = (overlap.left - visible.left + overlap.width) * dstWidth / visible.width;
-    const int outBottom = (overlap.top - visible.top + overlap.height) * dstHeight / visible.height;
-    placement = {outLeft, outTop, std::max(1, outRight - outLeft), std::max(1, outBottom - outTop)};
-    if (placement.left + placement.width > dstWidth) placement.width = dstWidth - placement.left;
-    if (placement.top + placement.height > dstHeight) placement.height = dstHeight - placement.top;
   }
 
   // Decode into the top-left of the scratch at placement size; rows are
   // expanded into full-width gray rows below.
   const Status decoded =
-      decodeFragment(fragment, fragmentSize, fragmentCrop, placement.width, placement.height, fast, rgbaScratch);
+      placement.width > 0 && placement.height > 0
+          ? decodeFragment(fragment, fragmentSize, fragmentCrop, placement.width, placement.height, fast, rgbaScratch)
+          : Status::Ok;  // background-only output, nothing to decode
   if (haveIter) WebPDemuxReleaseIterator(&iter);
   if (demux) WebPDemuxDelete(demux);
   if (decoded != Status::Ok) return decoded;

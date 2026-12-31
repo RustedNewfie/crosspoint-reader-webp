@@ -109,10 +109,14 @@ void WebPRescalerExportRowExpand_C(WebPRescaler* const wrk) {
   assert(wrk->y_accum <= 0);
   assert(wrk->y_expand);
   assert(wrk->y_sub != 0);
+  // CrossPoint patch: fy_scale is WEBP_RESCALER_FRAC(1, x_add); when
+  // x_add == 1 (one-pixel-wide source enlarged vertically) that truncates
+  // 2^32 to 0 and every channel would export as 0. fy_scale == 0 therefore
+  // means unity scale here: the accumulated row already holds pixel values.
   if (wrk->y_accum == 0) {
     for (x_out = 0; x_out < x_out_max; ++x_out) {
       const uint32_t J = frow[x_out];
-      const int v = (int)MULT_FIX(J, wrk->fy_scale);
+      const int v = wrk->fy_scale ? (int)MULT_FIX(J, wrk->fy_scale) : (int)J;
       dst[x_out] = (v > 255) ? 255u : (uint8_t)v;
     }
   } else {
@@ -122,7 +126,7 @@ void WebPRescalerExportRowExpand_C(WebPRescaler* const wrk) {
       const uint64_t I = (uint64_t)A * frow[x_out]
                        + (uint64_t)B * irow[x_out];
       const uint32_t J = (uint32_t)((I + ROUNDER) >> WEBP_RESCALER_RFIX);
-      const int v = (int)MULT_FIX(J, wrk->fy_scale);
+      const int v = wrk->fy_scale ? (int)MULT_FIX(J, wrk->fy_scale) : (int)J;
       dst[x_out] = (v > 255) ? 255u : (uint8_t)v;
     }
   }
