@@ -1,0 +1,2 @@
+# Vendored third-party sources keep upstream formatting (see lib/libwebp/README.crosspoint.md).
+lib/libwebp/**
