@@ -13,6 +13,7 @@
 #include <Memory.h>
 #include <Txt.h>
 #include <Utf8.h>
+#include <WebpSupport.h>
 #include <ZipFile.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -211,9 +212,13 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
           const auto endPos = coverPageHtml.find('"', pos);
           if (endPos != std::string::npos) {
             const auto ref = std::string_view{coverPageHtml}.substr(pos, endPos - pos);
-            // Cover BMP generation supports JPG/PNG/GIF. Skip unsupported wrappers so a later
-            // supported raster image can still be selected.
-            if (FsHelpers::hasPngExtension(ref) || FsHelpers::hasJpgExtension(ref) || FsHelpers::hasGifExtension(ref)) {
+            // Cover BMP generation supports JPG/PNG/GIF (and WebP on PSRAM boards). Skip
+            // unsupported wrappers so a later supported raster image can still be selected.
+            if (FsHelpers::hasPngExtension(ref) || FsHelpers::hasJpgExtension(ref) || FsHelpers::hasGifExtension(ref)
+#if CROSSPOINT_WEBP
+                || FsHelpers::hasWebpExtension(ref)
+#endif
+            ) {
               imageRef = ref;
               break;
             }
@@ -896,6 +901,9 @@ const char* coverTempName(const std::string& href) {
   if (FsHelpers::hasJpgExtension(href)) return "/.cover.jpg";
   if (FsHelpers::hasPngExtension(href)) return "/.cover.png";
   if (FsHelpers::hasGifExtension(href)) return "/.cover.gif";
+#if CROSSPOINT_WEBP
+  if (FsHelpers::hasWebpExtension(href)) return "/.cover.webp";
+#endif
   return nullptr;
 }
 

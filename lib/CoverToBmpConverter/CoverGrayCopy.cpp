@@ -7,6 +7,10 @@
 #include <HalStorage.h>
 #include <JpegToBmpConverter.h>
 #include <PngToBmpConverter.h>
+#include <WebpSupport.h>
+#if CROSSPOINT_WEBP
+#include <WebpToBmpConverter.h>
+#endif
 
 #include "CoverToBmpConverter.h"
 
@@ -25,6 +29,10 @@ bool CoverToBmpConverter::addGrayCopy(const std::string& imagePath, const std::s
     added = JpegToBmpConverter::jpegFileToGray8BmpStream(src, bmp, cropped);
   } else if (FsHelpers::hasPngExtension(imagePath)) {
     added = PngToBmpConverter::pngFileToGray8BmpStream(src, bmp, cropped);
+#if CROSSPOINT_WEBP
+  } else if (FsHelpers::hasWebpExtension(imagePath)) {
+    added = WebpToBmpConverter::webpFileToGray8BmpStream(src, bmp, cropped);
+#endif
   }
   if (!added) {
     HalFile marker;

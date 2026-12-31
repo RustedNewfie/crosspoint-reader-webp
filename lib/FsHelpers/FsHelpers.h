@@ -54,6 +54,13 @@ inline bool hasGifExtension(const String& fileName) {
   return hasGifExtension(std::string_view{fileName.c_str(), fileName.length()});
 }
 
+// Check for .webp extension (case-insensitive). Inline so boards without
+// WebP decoding pay nothing for it; callers gate on CROSSPOINT_WEBP.
+inline bool hasWebpExtension(std::string_view fileName) { return checkFileExtension(fileName, ".webp"); }
+inline bool hasWebpExtension(const String& fileName) {
+  return hasWebpExtension(std::string_view{fileName.c_str(), fileName.length()});
+}
+
 // Check for .epub extension (case-insensitive)
 bool hasEpubExtension(std::string_view fileName);
 inline bool hasEpubExtension(const String& fileName) {

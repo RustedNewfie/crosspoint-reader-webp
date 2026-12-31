@@ -9,10 +9,16 @@
 #include "GifToFramebufferConverter.h"
 #include "JpegToFramebufferConverter.h"
 #include "PngToFramebufferConverter.h"
+#if CROSSPOINT_WEBP
+#include "WebpToFramebufferConverter.h"
+#endif
 
 std::unique_ptr<JpegToFramebufferConverter> ImageDecoderFactory::jpegDecoder = nullptr;
 std::unique_ptr<PngToFramebufferConverter> ImageDecoderFactory::pngDecoder = nullptr;
 std::unique_ptr<GifToFramebufferConverter> ImageDecoderFactory::gifDecoder = nullptr;
+#if CROSSPOINT_WEBP
+std::unique_ptr<WebpToFramebufferConverter> ImageDecoderFactory::webpDecoder = nullptr;
+#endif
 
 ImageToFramebufferDecoder* ImageDecoderFactory::getDecoder(const std::string& imagePath) {
   std::string ext = imagePath;
@@ -45,6 +51,17 @@ ImageToFramebufferDecoder* ImageDecoderFactory::getDecoder(const std::string& im
       }
     }
     return gifDecoder.get();
+#if CROSSPOINT_WEBP
+  } else if (WebpToFramebufferConverter::supportsFormat(ext)) {
+    if (!webpDecoder) {
+      webpDecoder = makeUniqueNoThrow<WebpToFramebufferConverter>();
+      if (!webpDecoder) {
+        LOG_ERR("DEC", "OOM: WebP decoder");
+        return nullptr;
+      }
+    }
+    return webpDecoder.get();
+#endif
   }
 
   LOG_ERR("DEC", "No decoder found for image: %s", imagePath.c_str());

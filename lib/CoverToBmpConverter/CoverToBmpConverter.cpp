@@ -6,6 +6,10 @@
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
 #include <PngToBmpConverter.h>
+#include <WebpSupport.h>
+#if CROSSPOINT_WEBP
+#include <WebpToBmpConverter.h>
+#endif
 
 bool CoverToBmpConverter::coverFileToBmpFile(const std::string& imagePath, const std::string& destBmpPath,
                                              int thumbHeight, bool cropped, bool originalThresholds) {
@@ -15,7 +19,12 @@ bool CoverToBmpConverter::coverFileToBmpFile(const std::string& imagePath, const
   const bool isJpg = FsHelpers::hasJpgExtension(imagePath);
   const bool isPng = FsHelpers::hasPngExtension(imagePath);
   const bool isGif = FsHelpers::hasGifExtension(imagePath);
-  if (!isBmp && !isJpg && !isPng && !isGif) return false;
+#if CROSSPOINT_WEBP
+  const bool isWebp = FsHelpers::hasWebpExtension(imagePath);
+#else
+  const bool isWebp = false;
+#endif
+  if (!isBmp && !isJpg && !isPng && !isGif && !isWebp) return false;
 
   // Callers treat an existing destBmpPath as complete, so only a finished file may get that name.
   const std::string tempPath = destBmpPath + ".tmp";
@@ -48,6 +57,10 @@ bool CoverToBmpConverter::coverFileToBmpFile(const std::string& imagePath, const
       success = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(src, dst, targetWidth, targetHeight);
     } else if (isGif) {
       success = GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(src, dst, targetWidth, targetHeight);
+#if CROSSPOINT_WEBP
+    } else if (isWebp) {
+      success = WebpToBmpConverter::webpFileTo1BitBmpStreamWithSize(src, dst, targetWidth, targetHeight);
+#endif
     }
   } else {
     if (isJpg) {
@@ -56,6 +69,10 @@ bool CoverToBmpConverter::coverFileToBmpFile(const std::string& imagePath, const
       success = PngToBmpConverter::pngFileToBmpStream(src, dst, cropped, originalThresholds);
     } else if (isGif) {
       success = GifToBmpConverter::gifFileToBmpStream(src, dst, cropped, originalThresholds);
+#if CROSSPOINT_WEBP
+    } else if (isWebp) {
+      success = WebpToBmpConverter::webpFileToBmpStream(src, dst, cropped, originalThresholds);
+#endif
     }
   }
 

@@ -1,6 +1,7 @@
 #include "ImageDimsProbe.h"
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
 // SOFn markers carry the frame dimensions. C4 (DHT), C8 (JPG extension) and
@@ -20,6 +21,11 @@ bool ImageDimsProbe::feed(const uint8_t b) {
         state = State::PngHeader;
       } else if (b == 'G') {
         state = State::GifHeader;
+#if CROSSPOINT_WEBP
+      } else if (b == 'R') {
+        webpBuf[0] = b;
+        state = State::WebpHeader;
+#endif
       } else {
         state = State::Failed;
         return false;
@@ -135,6 +141,52 @@ bool ImageDimsProbe::feed(const uint8_t b) {
         return false;
       }
       return true;
+
+#if CROSSPOINT_WEBP
+    case State::WebpHeader: {
+      webpBuf[pos] = b;
+      if (pos < 29) {
+        pos++;
+        return true;
+      }
+      // RIFF<size>WEBP<chunk><chunk size><payload...>; dimensions sit at fixed
+      // offsets per chunk type (see the WebP container specification).
+      const bool riff = memcmp(webpBuf, "RIFF", 4) == 0 && memcmp(webpBuf + 8, "WEBP", 4) == 0;
+      if (!riff) {
+        state = State::Failed;
+        return false;
+      }
+      const auto le24 = [this](const int offset) {
+        return static_cast<uint32_t>(webpBuf[offset]) | (static_cast<uint32_t>(webpBuf[offset + 1]) << 8) |
+               (static_cast<uint32_t>(webpBuf[offset + 2]) << 16);
+      };
+      if (memcmp(webpBuf + 12, "VP8X", 4) == 0) {
+        width = le24(24) + 1;
+        height = le24(27) + 1;
+      } else if (memcmp(webpBuf + 12, "VP8 ", 4) == 0) {
+        if (webpBuf[23] != 0x9D || webpBuf[24] != 0x01 || webpBuf[25] != 0x2A) {
+          state = State::Failed;
+          return false;
+        }
+        width = (webpBuf[26] | (webpBuf[27] << 8)) & 0x3FFF;
+        height = (webpBuf[28] | (webpBuf[29] << 8)) & 0x3FFF;
+      } else if (memcmp(webpBuf + 12, "VP8L", 4) == 0) {
+        if (webpBuf[20] != 0x2F) {
+          state = State::Failed;
+          return false;
+        }
+        const uint32_t bits = static_cast<uint32_t>(webpBuf[21]) | (static_cast<uint32_t>(webpBuf[22]) << 8) |
+                              (static_cast<uint32_t>(webpBuf[23]) << 16) | (static_cast<uint32_t>(webpBuf[24]) << 24);
+        width = (bits & 0x3FFF) + 1;
+        height = ((bits >> 14) & 0x3FFF) + 1;
+      } else {
+        state = State::Failed;
+        return false;
+      }
+      state = State::Done;
+      return false;
+    }
+#endif
 
     case State::Done:
     case State::Failed:

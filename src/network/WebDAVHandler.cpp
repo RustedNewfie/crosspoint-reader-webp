@@ -772,6 +772,7 @@ String WebDAVHandler::getMimeType(const String& path) {
   if (FsHelpers::hasJpgExtension(path)) return "image/jpeg";
   if (FsHelpers::hasPngExtension(path)) return "image/png";
   if (FsHelpers::hasGifExtension(path)) return "image/gif";
+  if (FsHelpers::hasWebpExtension(path)) return "image/webp";
   if (FsHelpers::checkFileExtension(path, ".svg")) return "image/svg+xml";
   if (FsHelpers::checkFileExtension(path, ".zip")) return "application/zip";
   if (FsHelpers::checkFileExtension(path, ".gz")) return "application/gzip";
