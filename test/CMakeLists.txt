@@ -33,6 +33,10 @@ target_include_directories(crosspoint_test_common INTERFACE
   ${REPO_ROOT}
   ${REPO_ROOT}/lib
   ${REPO_ROOT}/lib/Fnv1a
+  # Firmware headers include <WebpSupport.h> for the CROSSPOINT_WEBP gate;
+  # host targets compiling those sources need the include path. The gate
+  # itself stays off unless a target defines BOARD_HAS_PSRAM.
+  ${REPO_ROOT}/lib/WebpSupport
 )
 target_compile_options(crosspoint_test_common INTERFACE
   -Wall
@@ -96,6 +100,7 @@ add_subdirectory(txt_to_html)
 add_subdirectory(absolute_grayscale)
 
 add_subdirectory(gif_support)
+add_subdirectory(webp_support)
 add_subdirectory(image_cache_replay)
 
 add_subdirectory(bmp_to_bmp)

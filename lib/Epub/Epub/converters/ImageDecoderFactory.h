@@ -1,4 +1,6 @@
 #pragma once
+#include <WebpSupport.h>
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -8,6 +10,9 @@
 class JpegToFramebufferConverter;
 class PngToFramebufferConverter;
 class GifToFramebufferConverter;
+#if CROSSPOINT_WEBP
+class WebpToFramebufferConverter;
+#endif
 
 class ImageDecoderFactory {
  public:
@@ -19,4 +24,7 @@ class ImageDecoderFactory {
   static std::unique_ptr<JpegToFramebufferConverter> jpegDecoder;
   static std::unique_ptr<PngToFramebufferConverter> pngDecoder;
   static std::unique_ptr<GifToFramebufferConverter> gifDecoder;
+#if CROSSPOINT_WEBP
+  static std::unique_ptr<WebpToFramebufferConverter> webpDecoder;
+#endif
 };

@@ -91,6 +91,14 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 87
+
+PSRAM boards only; binary layout unchanged from Version 77. WebP images join
+chapter layout, so sections cached by older firmware (which laid WebP images
+out as alt text or dropped them) rebuild. Non-PSRAM boards keep Version 86.
+The book metadata cache likewise moves to version 12 on PSRAM boards so a
+WebP guide-page cover cached as empty is re-resolved.
+
 ### Version 86
 
 Binary layout unchanged from Version 77. Headings follow the

@@ -1,9 +1,10 @@
 #pragma once
 #include <Print.h>
+#include <WebpSupport.h>
 
 #include "ImageToFramebufferDecoder.h"
 
-// Streaming JPEG/PNG/GIF header parser: finds image dimensions from the first few
+// Streaming JPEG/PNG/GIF/WebP header parser: finds image dimensions from the first few
 // KB of a compressed stream without inflating the whole image. Feed bytes via
 // the Print interface (e.g. Epub::readItemContentsToStream with
 // allowEarlyStop=true); write() returns short once the dimensions are known or
@@ -14,6 +15,8 @@
 // nothing is buffered) until a SOFn frame header yields the dimensions.
 // PNG: reads the IHDR fields at their fixed offsets (bytes 16..23).
 // GIF: validates GIF87a/GIF89a and reads the logical screen size (bytes 6..9).
+// WebP (PSRAM boards only): validates RIFF/WEBP and reads the canvas size from
+// the VP8X chunk, or the frame size from a simple VP8/VP8L chunk (bytes 12..29).
 class ImageDimsProbe : public Print {
  public:
   size_t write(uint8_t b) override;
@@ -36,6 +39,7 @@ class ImageDimsProbe : public Print {
     JpegLenLo,   // segment length, low byte
     JpegSkip,    // skipping a non-SOF segment body
     JpegSof,     // collecting the 5 SOF bytes: precision, height(2), width(2)
+    WebpHeader,  // collecting the 30 RIFF/WEBP header bytes
     Done,
     Failed,
   };
@@ -46,6 +50,7 @@ class ImageDimsProbe : public Print {
   bool sofPending = false;  // current segment is a SOF frame header
   uint8_t sofBuf[5] = {0};
   uint8_t sofFill = 0;
+  uint8_t webpBuf[30] = {0};
   // 32-bit: PNG IHDR width/height are 4-byte fields. Accumulating them in a
   // uint16_t silently truncates an oversized image to a plausible small value
   // that passes the INT16_MAX sanity check in getDimensions().

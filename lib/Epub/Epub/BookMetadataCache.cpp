@@ -4,6 +4,7 @@
 #include <Logging.h>
 #include <Serialization.h>
 #include <Utf8.h>
+#include <WebpSupport.h>
 #include <ZipFile.h>
 
 #include <deque>
@@ -14,7 +15,15 @@
 #include "FsHelpers.h"
 
 namespace {
-constexpr uint8_t BOOK_CACHE_VERSION = 11;  // v11: TOC titles stored without soft hyphens
+// v11: TOC titles stored without soft hyphens.
+// v12 (PSRAM boards only): a WebP guide-page cover is now resolved; older
+// caches may hold an empty coverItemHref for such books. Non-PSRAM boards
+// keep v11: their cover resolution is unchanged.
+#if CROSSPOINT_WEBP
+constexpr uint8_t BOOK_CACHE_VERSION = 12;
+#else
+constexpr uint8_t BOOK_CACHE_VERSION = 11;
+#endif
 constexpr char bookBinFile[] = "/book.bin";
 constexpr char tmpSpineBinFile[] = "/spine.bin.tmp";
 constexpr char tmpTocBinFile[] = "/toc.bin.tmp";
